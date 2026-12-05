@@ -20,8 +20,9 @@ Google Sheet that Shawn owns.
    (it ends in `/exec`).
 5. Put that URL in `SCRIPT_URL` near the top of the script in `index.html`
    (or send it to Claude to do it).
-6. Turn on GitHub Pages: repo **Settings > Pages > Source: Deploy from a branch**,
-   branch **main**, folder **/ (root)**.
+6. Turn on GitHub Pages: repo **Settings > Pages > Source: GitHub Actions**. The workflow in
+   `.github/workflows/pages.yml` publishes the page on every push to main (rerun it from the
+   **Actions** tab if needed).
 
 Testers then open https://see0566-crypto.github.io/tester-log/, type their first name once,
 pick the game, and press **Start**.
