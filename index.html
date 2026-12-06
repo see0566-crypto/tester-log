@@ -28,7 +28,7 @@ main{max-width:560px;margin:0 auto;padding:16px max(4vw,14px) 48px}
 .card h2{margin:0 0 10px;font-size:20px}
 label{display:block;font-weight:700;font-size:15px;margin:0 0 6px}
 input,select,textarea{font:inherit;font-size:16px;width:100%;color:var(--ink);background:light-dark(#fbfcfb,#111a15);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:48px}
-textarea{min-height:130px;resize:vertical;margin-top:12px}
+textarea{min-height:150px;resize:vertical}
 button{font:inherit;font-weight:800;font-size:17px;min-height:52px;padding:0 20px;border-radius:12px;border:1px solid var(--line);background:light-dark(#f3f6f4,#22302a);color:var(--ink);cursor:pointer}
 button.go{background:var(--green);color:light-dark(#fff,#0f1713);border-color:var(--green)}
 button.amber{background:var(--amber);border-color:var(--amber);color:#2a1a02}
@@ -36,8 +36,6 @@ button:disabled{opacity:.5}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
 .clock{font-size:clamp(52px,16vw,76px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1;margin:4px 0 14px;text-align:center}
 .wide{width:100%}
-.pick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.pick button[aria-pressed=true]{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
 .msg{display:block;min-height:24px;margin-top:10px;font-size:15px;font-weight:700;color:var(--green);text-align:center}.msg.err{color:var(--red)}
 .banner{background:light-dark(#fff4dd,#3a2c12);border:1px solid var(--amber);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:15px}
 .item{border-top:1px solid var(--line);padding:10px 0;font-size:15px}.item:first-of-type{border-top:0}
@@ -71,11 +69,17 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
     <span class="msg" id="tMsg" role="status"></span>
   </div>
   <div class="card">
-    <h2>What did you find?</h2>
-    <div class="pick" id="pick"><button data-k="defect" aria-pressed="true">Defect</button><button data-k="enhancement" aria-pressed="false">Enhancement</button></div>
-    <textarea id="text" maxlength="4000" aria-label="Describe what you found" placeholder="Describe what you found"></textarea>
-    <button class="go wide" id="send" style="margin-top:12px">Submit</button>
-    <span class="msg" id="sMsg" role="status"></span>
+    <h2>Defects</h2>
+    <textarea id="box-defect" maxlength="4000" aria-label="Defects" placeholder="Write down bugs as you find them. Keep adding while you play."></textarea>
+    <button class="go wide" data-send="defect" style="margin-top:12px">Submit defects</button>
+    <span class="msg" id="msg-defect" role="status"></span>
+  </div>
+  <div class="card">
+    <h2>Enhancements</h2>
+    <textarea id="box-enhancement" maxlength="4000" aria-label="Enhancements" placeholder="Write down ideas to make the game better. Keep adding while you play."></textarea>
+    <button class="go wide" data-send="enhancement" style="margin-top:12px">Submit enhancements</button>
+    <span class="msg" id="msg-enhancement" role="status"></span>
+    <p class="m" style="font-size:14px;margin:8px 0 0">Your notes are saved on this device as you type. They're sent when you press Submit, or automatically when you stop the timer.</p>
   </div>
   <div class="card"><h2>My recent entries</h2><div id="mine"><p class="m">Loading…</p></div></div>
 </main>
@@ -92,7 +96,7 @@ const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${Str
 const fmtH=m=>`${Math.floor(m/60)}h ${String(Math.round(m%60)).padStart(2,'0')}m`;
 const flash=(el,t,err)=>{el.textContent=t;el.className='msg'+(err?' err':'');clearTimeout(el._t);el._t=setTimeout(()=>el.textContent='',5000)};
 const store={get(k){try{return JSON.parse(localStorage.getItem('ttl-'+k))}catch{return null}},set(k,v){try{localStorage.setItem('ttl-'+k,JSON.stringify(v))}catch{}}};
-let kind='defect',games=DEFAULT_GAMES,mine=store.get('mine')||[];
+let games=DEFAULT_GAMES,mine=store.get('mine')||[];
 const who=()=>$('#who').value.trim();
 
 function fillGames(){const el=$('#game'),keep=el.value||store.get('game');el.innerHTML=games.map(g=>`<option>${esc(g)}</option>`).join('');if(games.includes(keep))el.value=keep}
@@ -113,10 +117,13 @@ $('#game').addEventListener('change',()=>store.set('game',$('#game').value));
 $('#start').addEventListener('click',()=>{if(needName($('#tMsg')))return;store.set('timer',{start:Date.now(),game:$('#game').value});tick();flash($('#tMsg'),'Timer started.')});
 $('#stop').addEventListener('click',async()=>{const t=store.get('timer'),msg=$('#tMsg');if(!t)return;if(needName(msg))return;const mins=Math.min(1440,Math.round((Date.now()-t.start)/60000));
   if(mins<1){store.set('timer',null);tick();return flash(msg,'Less than a minute, so nothing was saved.')}
-  $('#stop').disabled=true;try{await send({tester:who(),game:t.game,type:'Time',date:ymd(new Date(t.start)),minutes:mins,description:''});store.set('timer',null);tick();flash(msg,`Saved ${fmtH(mins)}.`)}catch(e){flash(msg,failMsg(e),true)}finally{$('#stop').disabled=false}});
-$('#pick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;kind=b.dataset.k;for(const x of $('#pick').children)x.setAttribute('aria-pressed',String(x===b))});
-$('#send').addEventListener('click',async()=>{const msg=$('#sMsg'),txt=$('#text').value.trim();if(needName(msg))return;if(!txt)return flash(msg,'Describe what you found first.',true);
-  $('#send').disabled=true;try{await send({tester:who(),game:$('#game').value,type:kind==='defect'?'Defect':'Enhancement',date:ymd(new Date()),minutes:'',description:txt});$('#text').value='';flash(msg,'Thank you! It was sent.')}catch(e){flash(msg,failMsg(e),true)}finally{$('#send').disabled=false}});
+  $('#stop').disabled=true;try{await send({tester:who(),game:t.game,type:'Time',date:ymd(new Date(t.start)),minutes:mins,description:''});store.set('timer',null);tick();let extra=0;for(const k of ['defect','enhancement'])if(await sendBox(k,true))extra++;flash(msg,`Saved ${fmtH(mins)}`+(extra?' and your notes.':'.'))}catch(e){flash(msg,failMsg(e),true)}finally{$('#stop').disabled=false}});
+const TYPE={defect:'Defect',enhancement:'Enhancement'};
+for(const k of ['defect','enhancement']){const box=$('#box-'+k);box.value=store.get('draft-'+k)||'';box.addEventListener('input',()=>store.set('draft-'+k,box.value))}
+async function sendBox(k,quiet){const box=$('#box-'+k),msg=$('#msg-'+k),txt=box.value.trim();if(!txt){if(!quiet)flash(msg,'Nothing to send yet.',true);return false}
+  await send({tester:who(),game:$('#game').value,type:TYPE[k],date:ymd(new Date()),minutes:'',description:txt});box.value='';store.set('draft-'+k,'');flash(msg,'Sent. Thank you!');return true}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-send]');if(!b)return;const k=b.dataset.send,msg=$('#msg-'+k);if(needName(msg))return;
+  b.disabled=true;try{await sendBox(k)}catch(err){flash(msg,failMsg(err),true)}finally{b.disabled=false}});
 setInterval(tick,1000);
 
 async function getJSON(params){const u=new URL(SCRIPT_URL);for(const[k,v]of Object.entries(params))u.searchParams.set(k,v);const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()}
