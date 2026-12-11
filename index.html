@@ -81,6 +81,11 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
     <span class="msg" id="msg-enhancement" role="status"></span>
     <p class="m" style="font-size:14px;margin:8px 0 0">Your notes are saved on this device as you type. They're sent when you press Submit, or automatically when you stop the timer.</p>
   </div>
+  <div class="card" style="font-size:15px">
+    <b>Testing Wild Rescue Vet &amp; Zoo?</b> When something goes wrong, press <b>Report a problem</b> in the game's pause menu
+    (or <b>F8</b> on the keyboard). The game sends its notes, a picture of the screen and your save here by itself.
+    Then write what happened under Defects and mention the report code it shows.
+  </div>
   <div class="card"><h2>My recent entries</h2><div id="mine"><p class="m">Loading…</p></div></div>
 </main>
 <script>
@@ -103,7 +108,7 @@ function fillGames(){const el=$('#game'),keep=el.value||store.get('game');el.inn
 function tick(){const t=store.get('timer');$('#start').hidden=!!t;$('#stop').hidden=!t;$('#game').disabled=!!t;
   if(t){if(games.includes(t.game))$('#game').value=t.game;const s=Math.max(0,Math.floor((Date.now()-t.start)/1000));$('#clock').textContent=`${Math.floor(s/3600)}:${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`}else $('#clock').textContent='0:00:00'}
 function render(){$('#mine').innerHTML=mine.length?mine.slice(0,10).map(e=>{const k=e.type==='Time'?['t-t','Time']:e.type==='Defect'?['t-d','Defect']:['t-e','Enhancement'];
-  return `<div class="item"><span class="tag ${k[0]}">${k[1]}</span><b>${e.type==='Time'?esc(fmtH(e.minutes||0)):''}</b> <span class="m">${esc(e.game)} · ${esc(e.date)}</span>${e.type!=='Time'&&e.description?`<p>${esc(e.description)}</p>`:''}</div>`}).join(''):'<p class="m">Nothing yet. Press Start when you begin testing.</p>'}
+  return `<div class="item"><span class="tag ${k[0]}">${k[1]}</span><b>${e.type==='Time'?esc(fmtH(e.minutes||0)):''}</b> <span class="m">${esc(e.game)} · ${esc(e.date)}${e.files?' · game report attached':''}</span>${e.type!=='Time'&&e.description?`<p>${esc(e.description)}</p>`:''}</div>`}).join(''):'<p class="m">Nothing yet. Press Start when you begin testing.</p>'}
 
 async function send(row){if(!SCRIPT_URL)throw new Error('setup');
   // text/plain keeps this a "simple" request that Google Apps Script accepts from any site

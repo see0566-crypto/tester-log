@@ -32,6 +32,9 @@ pick the game, and press **Start**.
 - **Log**: every timer session, defect and enhancement, newest at the bottom.
 - **Games**: the list testers pick from. Edit it any time.
 - **Summary**: hours by tester and month, and defect/enhancement counts. Use it for pay.
+- **Files** (column J): links to problem reports the games send by themselves (Wild Rescue Vet & Zoo: pause menu >
+  Report a problem, or F8). They're zips in the **Tester Log uploads** folder in your Google Drive: a picture of the
+  screen, the game's logs and the save. Only you can open them.
 
 The timer runs on the tester's own device and keeps going if the page is closed.
 If you change `Code.gs` later, use **Deploy > Manage deployments > Edit > New version**
