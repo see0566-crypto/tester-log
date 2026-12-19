@@ -10,6 +10,11 @@ const KEY = 'wild-trails-testers'; // must match KEY in index.html
 const HEAD = ['Timestamp', 'Tester', 'Game', 'Type', 'Date', 'Month', 'Minutes', 'Hours', 'Description', 'Files'];
 const FOLDER = 'Tester Log uploads';   // the Google Drive folder that attached files go in (made the first time)
 const MAX_BYTES = 30 * 1024 * 1024;   // per report, all files together
+// Limits, because the web app's address is public (this repo and the games carry it): without them anyone could add
+// rows without end or fill your Google Drive with files.
+const MAX_POSTS_PER_10_MIN = 60;          // rows of any kind, from everyone together
+const MAX_UPLOAD_BYTES_PER_6_HOURS = 300 * 1024 * 1024;   // attached files, from everyone together
+const MAX_FILES_PER_REPORT = 3;
 const DEFAULT_GAMES = ['Wild Trails: Search & Rescue', 'Wild Rescue Vet & Zoo', 'Mine Your Business',
   'Wild Trails', 'The Grimsby Hotel', 'Game Night Vol. 1'];
 
@@ -45,12 +50,13 @@ function doPost(e) {
   let d;
   try { d = JSON.parse(e.postData.contents); } catch (err) { return out({ ok: false }); }
   if (d.key !== KEY) return out({ ok: false });
+  if (!allow('posts-' + Math.floor(Date.now() / 600000), 1, MAX_POSTS_PER_10_MIN, 900)) return out({ ok: false, busy: true });
   const clip = (v, n) => String(v == null ? '' : v).slice(0, n);
   const type = ['Time', 'Defect', 'Enhancement'].indexOf(d.type) >= 0 ? d.type : 'Defect';
   const date = /^\d{4}-\d{2}-\d{2}$/.test(d.date) ? d.date : Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
   const mins = type === 'Time' ? Math.max(0, Math.min(1440, Math.round(Number(d.minutes) || 0))) : '';
   // a leading = + - @ would make Sheets treat text as a formula
-  const safe = v => /^[=+\-@]/.test(v) ? "'" + v : v;
+  const safe = v => /^[=+\-@\t\r]/.test(v) ? "'" + v : v;
   const links = saveFiles(d.files, clip(d.tester, 40), clip(d.game, 80), type);
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
@@ -90,16 +96,37 @@ function saveFiles(files, tester, game, type) {
   const clean = v => String(v || '').replace(/[\\/:*?"<>|]+/g, ' ').trim();
   const links = [];
   let total = 0;
-  for (const f of files.slice(0, 10)) {
-    if (!f || typeof f.data !== 'string') continue;
+  for (const f of files.slice(0, MAX_FILES_PER_REPORT)) {
+    if (!f || typeof f.data !== 'string' || f.data.length > MAX_BYTES * 1.4) continue;
     const bytes = Utilities.base64Decode(f.data);
     total += bytes.length;
     if (total > MAX_BYTES) break;
-    const name = [stamp, clean(tester), clean(game), type, clean(f.name).slice(0, 120) || 'file'].filter(Boolean).join(' - ');
-    const blob = Utilities.newBlob(bytes, String(f.type || 'application/octet-stream').slice(0, 100), name);
+    // only the games' zips (a zip starts with the letters PK): nothing that could run or open as a web page
+    if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4B || bytes[2] !== 0x03 || bytes[3] !== 0x04) continue;
+    if (!allow('bytes-' + Math.floor(Date.now() / 21600000), bytes.length, MAX_UPLOAD_BYTES_PER_6_HOURS, 21600)) break;
+    let fname = clean(f.name).slice(0, 120) || 'report';
+    if (!/\.zip$/i.test(fname)) fname += '.zip';
+    const name = [stamp, clean(tester), clean(game), type, fname].filter(Boolean).join(' - ');
+    const blob = Utilities.newBlob(bytes, 'application/zip', name);
     links.push(folder.createFile(blob).getUrl());
   }
   return links;
+}
+
+/**
+ * A running count kept for a while in the script's cache: adds `amount` to the count under `key` and says whether it's
+ * still within `limit`. (Approximate, which is fine: it's there to stop floods, not to count exactly.)
+ */
+function allow(key, amount, limit, seconds) {
+  const cache = CacheService.getScriptCache();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const now = Number(cache.get(key) || 0);
+    if (now + amount > limit) return false;
+    cache.put(key, String(now + amount), seconds);
+    return true;
+  } finally { lock.releaseLock(); }
 }
 
 function doGet(e) {
@@ -118,7 +145,9 @@ function doGet(e) {
     const start = Math.max(2, n - 500);
     const rows = sh.getRange(start, 1, n - start + 1, 10).getValues()
       .filter(r => String(r[1]).trim().toLowerCase() === want).reverse().slice(0, 10)
-      .map(r => ({ game: r[2], type: r[3], date: r[4] instanceof Date ? Utilities.formatDate(r[4], Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(r[4]), minutes: r[6], description: r[8],
+      // no descriptions: anyone who knows the page's address could ask for a tester by first name, so this answers
+      // only what's harmless (the page keeps a tester's own notes on their own device)
+      .map(r => ({ game: r[2], type: r[3], date: r[4] instanceof Date ? Utilities.formatDate(r[4], Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(r[4]), minutes: r[6],
         files: String(r[9] || '').split('\n').filter(Boolean).length }));
     return out({ rows: rows });
   }
