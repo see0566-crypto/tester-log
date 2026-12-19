@@ -145,7 +145,9 @@ function doGet(e) {
     const start = Math.max(2, n - 500);
     const rows = sh.getRange(start, 1, n - start + 1, 10).getValues()
       .filter(r => String(r[1]).trim().toLowerCase() === want).reverse().slice(0, 10)
-      .map(r => ({ game: r[2], type: r[3], date: r[4] instanceof Date ? Utilities.formatDate(r[4], Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(r[4]), minutes: r[6], description: r[8],
+      // no descriptions: anyone who knows the page's address could ask for a tester by first name, so this answers
+      // only what's harmless (the page keeps a tester's own notes on their own device)
+      .map(r => ({ game: r[2], type: r[3], date: r[4] instanceof Date ? Utilities.formatDate(r[4], Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(r[4]), minutes: r[6],
         files: String(r[9] || '').split('\n').filter(Boolean).length }));
     return out({ rows: rows });
   }

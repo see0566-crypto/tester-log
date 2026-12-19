@@ -132,7 +132,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-send
 setInterval(tick,1000);
 
 async function getJSON(params){const u=new URL(SCRIPT_URL);for(const[k,v]of Object.entries(params))u.searchParams.set(k,v);const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()}
-async function loadMine(){if(!SCRIPT_URL||!who())return render();try{const d=await getJSON({action:'recent',tester:who(),key:KEY});if(Array.isArray(d.rows)){mine=d.rows;store.set('mine',mine)}}catch{}render()}
+async function loadMine(){if(!SCRIPT_URL||!who())return render();try{const d=await getJSON({action:'recent',tester:who(),key:KEY});if(Array.isArray(d.rows)){const old=mine.slice();mine=d.rows.map(r=>{/* the Sheet no longer sends notes back: keep the ones saved on this device */const i=old.findIndex(o=>o&&o.description&&o.type===r.type&&o.game===r.game&&o.date===r.date);if(i<0)return r;const o=old.splice(i,1)[0];return Object.assign({},r,{description:o.description})});store.set('mine',mine)}}catch{}render()}
 fillGames();tick();render();
 if(!SCRIPT_URL){$('#status').textContent='Setup needed: this page is not connected to the Google Sheet yet.';$('#status').hidden=false}
 else{getJSON({action:'games',key:KEY}).then(d=>{if(Array.isArray(d.games)&&d.games.length){games=d.games.map(String);fillGames();tick()}}).catch(()=>{});loadMine()}
